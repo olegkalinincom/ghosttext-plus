@@ -1,15 +1,15 @@
 {
-  "name": "ghost-text",
-  "displayName": "GhostText Official",
-  "version": "1.4.1",
-  "description": "Write in the browser with VSCode",
+  "name": "ghosttext-plus",
+  "displayName": "GhostText+",
+  "version": "1.5.0",
+  "description": "GhostText fork: saves to real files on disk instead of untitled buffers. AI-agent friendly.",
   "categories": [
     "Other"
   ],
-  "homepage": "https://ghosttext.fregante.com",
-  "bugs": "https://github.com/fregante/GhostText/issues",
-  "repository": "fregante/GhostText-for-VSCode",
-  "publisher": "fregante",
+  "homepage": "https://github.com/olegkalinincom/ghosttext-plus",
+  "bugs": "https://github.com/olegkalinincom/ghosttext-plus/issues",
+  "repository": "olegkalinincom/ghosttext-plus",
+  "publisher": "olegkalinincom",
   "main": "./distribution/extension.js",
   "scripts": {
     "build": "tsc",
@@ -37,6 +37,11 @@
     "configuration": {
       "title": "GhostText",
       "properties": {
+        "ghostText.saveDirectory": {
+          "type": "string",
+          "default": "",
+          "description": "Directory to save GhostText files. Default: ~/.ghosttext. Supports ~ for home directory."
+        },
         "ghostText.serverPort": {
           "type": "number",
           "default": 4001,
@@ -74,6 +79,6 @@
   },
   "icon": "icon.png",
   "sponsor": {
-    "url": "https://github.com/sponsors/fregante"
+    "url": "https://github.com/olegkalinincom/ghosttext-plus"
   }
 }

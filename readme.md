@@ -1,27 +1,69 @@
-# [![GhostText for VS Code](https://raw.githubusercontent.com/fregante/GhostText/main/promo/gt_banner-for-vscode.png)](https://github.com/fregante/GhostText-for-VSCode)
-Use VS Code to write in your browser. Everything you type in the editor will be instantly updated in the browser (and vice versa).
+# GhostText+
 
-## Download
+Fork of [GhostText for VS Code](https://github.com/fregante/GhostText-for-VSCode) that saves to **real files on disk** instead of untitled virtual buffers.
 
-[<img src="https://user-images.githubusercontent.com/1402241/226268562-aa1a02e3-d5ba-416d-865f-9a77fafb06bf.png" width="32" valign="middle"> Download GhostText for VS Code](https://marketplace.visualstudio.com/items?itemName=fregante.ghost-text)
+## Why this fork?
 
-[<img src="https://user-images.githubusercontent.com/1402241/228314682-70368137-4471-4048-9f79-6b55996cda44.png" width="32" valign="middle"> Download GhostText for VSCodium](https://open-vsx.org/extension/fregante/ghost-text)
+The original GhostText creates `untitled://` virtual documents. This means:
 
+- AI agents (Cursor, Copilot) can't see the content — there's no file on disk
+- Pressing Cmd+S breaks the connection (VS Code changes the document URI)
+- Extensions that work with files (prettier, eslint) don't work
 
-<img src="https://user-images.githubusercontent.com/1402241/226180991-5be2517c-ef2a-4884-8427-f4080ff0eac8.gif" alt="Demo screencast">
+GhostText+ fixes all of this by saving to real `file://` documents in `~/.ghosttext/`.
 
-## Documentation
+## What's different
 
-[<img src="https://raw.githubusercontent.com/fregante/GhostText/c33d6bf04089655043c14d3d0fd85c1df96ed49c/source/icons/icon48.png" width="24" valign="middle"> GhostText website](https://ghosttext.fregante.com)
+- Files saved to `~/.ghosttext/` with unique timestamped names
+- Cmd+S works without breaking the connection
+- AI agents can read and edit the file
+- On disconnect: editor tab closes and file is deleted automatically
+- macOS: detects Cursor vs VS Code for window focus
 
-[<img src="https://raw.githubusercontent.com/iamcal/emoji-data/afaa1a027c7f9b6f8d4b15cf22cd1e70a4a7d577/img-apple-64/1f41b.png" width="24" valign="middle"> Bug tracker](https://github.com/fregante/GhostText/issues)
+## Install
 
-## Repositories
+1. Download the latest `.vsix` from [Releases](https://github.com/olegkalinincom/ghosttext-plus/releases)
+2. Install:
 
-<a href="https://github.com/fregante/GhostText"><picture><source media="(prefers-color-scheme: dark)" srcset="https://user-images.githubusercontent.com/3369400/139447912-e0f43f33-6d9f-45f8-be46-2df5bbc91289.png"><img width="24" valign="middle" src="https://user-images.githubusercontent.com/3369400/139448065-39a229ba-4b06-434b-bc67-616e2ed80c8f.png"></picture> GhostText for the browser</a>
+```bash
+# Remove original GhostText if installed, then install the fork
+cursor --uninstall-extension fregante.ghost-text
+cursor --install-extension ghosttext-plus-1.5.0.vsix
+```
 
-<a href="https://github.com/fregante/GhostText-for-VSCode"><picture><source media="(prefers-color-scheme: dark)" srcset="https://user-images.githubusercontent.com/3369400/139447912-e0f43f33-6d9f-45f8-be46-2df5bbc91289.png"><img width="24" valign="middle" src="https://user-images.githubusercontent.com/3369400/139448065-39a229ba-4b06-434b-bc67-616e2ed80c8f.png"></picture> GhostText for VS Code</a>
+Or in VS Code/Cursor: `Cmd+Shift+P` → "Extensions: Install from VSIX..."
+
+### Build from source (optional)
+
+Only needed if you modify the code:
+
+```bash
+git clone https://github.com/olegkalinincom/ghosttext-plus.git
+cd ghosttext-plus
+npm install
+npm run build
+npx @vscode/vsce package --allow-missing-repository
+```
+
+## Usage
+
+1. Install [GhostText browser extension](https://ghosttext.fregante.com) (Chrome/Firefox) — the original, unmodified
+2. Open a page with a textarea
+3. Click the GhostText icon in the browser
+4. Edit in your IDE — changes sync both ways in real time
+
+## Settings
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `ghostText.serverPort` | `4001` | WebSocket server port |
+| `ghostText.fileExtension` | `ghosttext` | File extension (use `html` or `tpl` for syntax highlighting) |
+| `ghostText.saveDirectory` | `~/.ghosttext` | Directory for temporary files |
+
+## Based on
+
+[fregante/GhostText-for-VSCode](https://github.com/fregante/GhostText-for-VSCode) v1.4.1 — only `source/extension.ts` and `package.json` are modified.
 
 ## License
 
-MIT © [Federico Brigante](https://fregante.com)
+MIT — see [license.txt](license.txt). Original code by [Federico Brigante](https://github.com/fregante).

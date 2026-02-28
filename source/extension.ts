@@ -1,5 +1,7 @@
 import {promisify} from 'node:util';
-import {tmpdir} from 'node:os';
+import * as os from 'node:os';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {execFile} from 'node:child_process';
 import process from 'node:process';
 import {type IncomingMessage} from 'node:http';
@@ -17,43 +19,90 @@ let updateFromBrowserInProgress = false;
 const exec = promisify(execFile);
 let context: vscode.ExtensionContext;
 
-const osxFocus = `
-	tell application "Visual Studio Code"
-		activate
-	end tell`;
 function bringEditorToFront() {
 	if (process.platform === 'darwin') {
-		void exec('osascript', ['-e', osxFocus]);
+		const appName = vscode.env.appName?.includes('Cursor')
+			? 'Cursor'
+			: 'Visual Studio Code';
+		void exec('osascript', ['-e', `tell application "${appName}" to activate`]);
 	}
+}
+
+// Debounced save via VS Code API (keeps VS Code's file tracking in sync)
+const pendingSaves = new Map<string, ReturnType<typeof setTimeout>>();
+function debouncedSave(doc: vscode.TextDocument) {
+	if (doc.isUntitled) return;
+	const key = doc.uri.toString();
+	const existing = pendingSaves.get(key);
+	if (existing) clearTimeout(existing);
+	pendingSaves.set(key, setTimeout(async () => {
+		pendingSaves.delete(key);
+		if (!doc.isClosed) {
+			// Suppress onLocalEdit during save so formatters don't echo to browser
+			updateFromBrowserInProgress = true;
+			await doc.save();
+			updateFromBrowserInProgress = false;
+		}
+	}, 300));
+}
+
+function getSaveDirectory(): string {
+	const configured = vscode.workspace.getConfiguration('ghostText').get<string>('saveDirectory');
+	if (configured && configured.trim()) {
+		return configured.replace(/^~/, os.homedir());
+	}
+
+	return path.join(os.homedir(), '.ghosttext');
 }
 
 type Tab = {document: vscode.TextDocument; editor: vscode.TextEditor};
 
 async function initView(title: string, socket: WebSocket) {
-	const t = new Date();
-	// This string is visible if multiple tabs are open from the same page
-	const avoidsOverlappingFiles = `${t.getHours()}-${t.getMinutes()}-${t.getSeconds()}`;
-	const filename = `${filenamify(title.trim(), {replacement: '-'})}.${getFileExtension()}`;
-	const file = vscode.Uri.from({
-		scheme: 'untitled',
-		path: `${tmpdir()}/${avoidsOverlappingFiles}/${filename}`,
-	});
-	const document = await vscode.workspace.openTextDocument(file);
+	const saveDir = getSaveDirectory();
+	fs.mkdirSync(saveDir, {recursive: true});
+
+	const safeName = filenamify(title.trim(), {replacement: '-', maxLength: 80}) || 'untitled';
+	const ext = getFileExtension();
+	const ts = Date.now();
+	const filename = `${safeName}-${ts}.${ext}`;
+	const filePath = path.join(saveDir, filename);
+
+	fs.writeFileSync(filePath, '', 'utf-8');
+	const fileUri = vscode.Uri.file(filePath);
+	const document = await vscode.workspace.openTextDocument(fileUri);
 	const editor = await vscode.window.showTextDocument(document, {
 		viewColumn: vscode.ViewColumn.Active,
 		preview: false,
 	});
 
 	bringEditorToFront();
-	const uriString = file.toString();
+	const uriString = fileUri.toString();
 	documents.set(uriString, {
 		uri: uriString,
 		document,
 		editor,
 		socket,
 	});
-	documents.onRemove((removedUriString) => {
+	documents.onRemove(async (removedUriString) => {
 		if (uriString === removedUriString) {
+			// Mark document as clean so VS Code won't prompt "Save?"
+			try {
+				await vscode.window.showTextDocument(document, {preserveFocus: true});
+				await vscode.commands.executeCommand('workbench.action.files.revert');
+			} catch { /* document already closed */ }
+
+			// Close the editor tab
+			for (const tabGroup of vscode.window.tabGroups.all) {
+				for (const tab of tabGroup.tabs) {
+					if (tab.input instanceof vscode.TabInputText
+						&& tab.input.uri.toString() === uriString) {
+						await vscode.window.tabGroups.close(tab);
+					}
+				}
+			}
+
+			// Delete the temporary file, then close socket
+			try { fs.unlinkSync(filePath); } catch { /* already deleted */ }
 			socket.close();
 		}
 	});
@@ -98,6 +147,9 @@ function openConnection(socket: WebSocket, request: IncomingMessage) {
 		updateFromBrowserInProgress = true;
 		await vscode.workspace.applyEdit(edit);
 		updateFromBrowserInProgress = false;
+
+		// Auto-save to disk so AI agents see current content
+		debouncedSave(document);
 
 		editor.selections = selections.map(
 			(selection) =>
